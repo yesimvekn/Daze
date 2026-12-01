@@ -36,11 +36,18 @@ jobs:
           elif [ -f package-lock.json ]; then npm ci;
           else npm install; fi
 
-      - name: Install singlefile plugin
+      - name: Ensure vite + singlefile plugin are direct deps
         run: |
-          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm add -D vite-plugin-singlefile;
-          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn add -D vite-plugin-singlefile;
-          else npm i -D vite-plugin-singlefile; fi
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then
+            pnpm add -D vite-plugin-singlefile
+            [ -d node_modules/vite ] || pnpm add -D vite
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then
+            yarn add -D vite-plugin-singlefile
+            [ -d node_modules/vite ] || yarn add -D vite
+          else
+            npm i -D vite-plugin-singlefile
+            [ -d node_modules/vite ] || npm i -D vite
+          fi
 
       - name: Write singlefile config
         run: |
@@ -56,10 +63,12 @@ jobs:
             );
             const base = loaded?.config ?? {};
 
+            const basePlugins = await Promise.resolve(base.plugins ?? []);
+
             return {
               ...base,
               base: "./",
-              plugins: [...(base.plugins ?? []), viteSingleFile()],
+              plugins: [...basePlugins, viteSingleFile()],
               build: {
                 ...base.build,
                 outDir: "dist-single",
