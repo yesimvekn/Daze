@@ -1,0 +1,91 @@
+name: Build single-file HTML
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Detect package manager
+        id: pm
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "cmd=pnpm" >> "$GITHUB_OUTPUT";
+          elif [ -f yarn.lock ]; then echo "cmd=yarn" >> "$GITHUB_OUTPUT";
+          else echo "cmd=npm" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Setup pnpm
+        if: steps.pm.outputs.cmd == 'pnpm'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install deps
+        run: |
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm install --frozen-lockfile;
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn install --frozen-lockfile;
+          elif [ -f package-lock.json ]; then npm ci;
+          else npm install; fi
+
+      - name: Install singlefile plugin
+        run: |
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm add -D vite-plugin-singlefile;
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn add -D vite-plugin-singlefile;
+          else npm i -D vite-plugin-singlefile; fi
+
+      - name: Write singlefile config
+        run: |
+          cat > vite.singlefile.config.ts << 'EOF'
+          import { defineConfig, mergeConfig } from "vite";
+          import { viteSingleFile } from "vite-plugin-singlefile";
+          import baseConfig from "./vite.config";
+
+          export default defineConfig((env) => {
+            const resolvedBase =
+              typeof baseConfig === "function" ? baseConfig(env) : baseConfig;
+
+            return mergeConfig(
+              resolvedBase,
+              defineConfig({
+                base: "./",
+                plugins: [viteSingleFile()],
+                build: {
+                  outDir: "dist-single",
+                  emptyOutDir: true,
+                  target: "es2020",
+                  sourcemap: false,
+                  cssCodeSplit: false,
+                  assetsInlineLimit: 100_000_000,
+                  rollupOptions: {
+                    output: {
+                      inlineDynamicImports: true,
+                    },
+                  },
+                },
+              })
+            );
+          });
+          EOF
+
+      - name: Build
+        run: |
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm exec vite build --config vite.singlefile.config.ts;
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config vite.singlefile.config.ts;
+          else npx vite build --config vite.singlefile.config.ts; fi
+
+      - name: Upload single HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: daze-single-html
+          path: dist-single/index.html
