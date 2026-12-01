@@ -1,18 +1,7 @@
-<div align="center">
-    <img src="./client/public/img/survev_logo_full.png" alt="Survev logo" style="height: 200px;">
-</div>
-<hr />
-<div align="center">
-    <img src="https://img.shields.io/badge/node.js%20-%235FA04E.svg?style=for-the-badge&logo=nodedotjs&logoColor=white">
-    <img src="https://img.shields.io/badge/typescript-%233178C6?style=for-the-badge&logo=typescript&logoColor=white">
-    <img src="https://img.shields.io/badge/hono-%23E36002.svg?style=for-the-badge&logo=hono&logoColor=white">
-    <img src="https://img.shields.io/badge/jquery-%230769AD.svg?style=for-the-badge&logo=jquery&logoColor=white">
-    <img src="https://img.shields.io/badge/drizzle-%23C5F74F?style=for-the-badge&logo=drizzle&logoColor=black">
-    <img src="https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white">
-</div>
+
 <br />
 <div align="center">
-    Open-source recreation of 2D top-down battle royale surviv.io.
+    A web based survival game based off survev
 </div>
 <br />
 
