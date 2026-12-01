@@ -45,34 +45,35 @@ jobs:
       - name: Write singlefile config
         run: |
           cat > vite.singlefile.config.ts << 'EOF'
-          import { defineConfig, mergeConfig } from "vite";
+          import { defineConfig, loadConfigFromFile } from "vite";
           import { viteSingleFile } from "vite-plugin-singlefile";
-          import baseConfig from "./vite.config";
 
-          export default defineConfig((env) => {
-            const resolvedBase =
-              typeof baseConfig === "function" ? baseConfig(env) : baseConfig;
-
-            return mergeConfig(
-              resolvedBase,
-              defineConfig({
-                base: "./",
-                plugins: [viteSingleFile()],
-                build: {
-                  outDir: "dist-single",
-                  emptyOutDir: true,
-                  target: "es2020",
-                  sourcemap: false,
-                  cssCodeSplit: false,
-                  assetsInlineLimit: 100_000_000,
-                  rollupOptions: {
-                    output: {
-                      inlineDynamicImports: true,
-                    },
-                  },
-                },
-              })
+          export default defineConfig(async (env) => {
+            const loaded = await loadConfigFromFile(
+              { command: "build", mode: env.mode },
+              undefined,
+              process.cwd()
             );
+            const base = loaded?.config ?? {};
+
+            return {
+              ...base,
+              base: "./",
+              plugins: [...(base.plugins ?? []), viteSingleFile()],
+              build: {
+                ...base.build,
+                outDir: "dist-single",
+                emptyOutDir: true,
+                target: "es2020",
+                sourcemap: false,
+                cssCodeSplit: false,
+                assetsInlineLimit: 100_000_000,
+                rollupOptions: {
+                  ...base.build?.rollupOptions,
+                  output: { inlineDynamicImports: true },
+                },
+              },
+            };
           });
           EOF
 
