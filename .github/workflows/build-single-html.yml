@@ -56,9 +56,10 @@ jobs:
           import { defineConfig, loadConfigFromFile } from "vite";
           import { viteSingleFile } from "vite-plugin-singlefile";
           import { existsSync, readdirSync } from "node:fs";
-          import { join, resolve } from "node:path";
+          import { join } from "node:path";
 
           const SKIP = new Set(["node_modules", "dist", "dist-single", ".git", ".github"]);
+          const OUT_DIR = join(process.cwd(), "dist-single");
 
           function findRoot(cwd: string): string {
             if (existsSync(join(cwd, "index.html"))) return cwd;
@@ -85,6 +86,7 @@ jobs:
           const detectedRoot = findRoot(cwd);
           console.log("[singlefile] cwd:", cwd);
           console.log("[singlefile] detected root:", detectedRoot);
+          console.log("[singlefile] outDir:", OUT_DIR);
 
           export default defineConfig(async (env) => {
             let loaded = await loadConfigFromFile(
@@ -96,4 +98,49 @@ jobs:
               loaded = await loadConfigFromFile(
                 { command: "build", mode: env.mode },
                 undefined,
-                c
+                cwd
+              );
+            }
+            const base = loaded?.config ?? {};
+            const basePlugins = await Promise.resolve(base.plugins ?? []);
+
+            return {
+              ...base,
+              root: detectedRoot,
+              base: "./",
+              plugins: [...basePlugins, viteSingleFile()],
+              build: {
+                ...base.build,
+                outDir: OUT_DIR,
+                emptyOutDir: true,
+                target: "es2020",
+                sourcemap: false,
+                cssCodeSplit: false,
+                assetsInlineLimit: 100_000_000,
+                rollupOptions: {
+                  ...base.build?.rollupOptions,
+                  output: { inlineDynamicImports: true },
+                },
+              },
+            };
+          });
+          EOF
+
+      - name: Build
+        run: |
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm exec vite build --config vite.singlefile.config.ts;
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config vite.singlefile.config.ts;
+          else npx vite build --config vite.singlefile.config.ts; fi
+
+      - name: Show output
+        run: |
+          echo "Output dir: $GITHUB_WORKSPACE/dist-single"
+          ls -la "$GITHUB_WORKSPACE/dist-single" || true
+          find "$GITHUB_WORKSPACE/dist-single" -name "*.html" -print
+
+      - name: Upload single HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: daze-single-html
+          path: dist-single/index.html
+          if-no-files-found: error
