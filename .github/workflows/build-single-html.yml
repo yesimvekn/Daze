@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: "--import tsx"
     steps:
       - uses: actions/checkout@v4
 
@@ -36,17 +38,17 @@ jobs:
           elif [ -f package-lock.json ]; then npm ci;
           else npm install; fi
 
-      - name: Ensure vite + singlefile plugin are direct deps
+      - name: Ensure direct deps
         run: |
           PM="${{ steps.pm.outputs.cmd }}"
           if [ "$PM" = "pnpm" ]; then
-            pnpm add -D vite-plugin-singlefile
+            pnpm add -D vite-plugin-singlefile tsx
             if [ ! -d node_modules/vite ]; then pnpm add -D vite; fi
           elif [ "$PM" = "yarn" ]; then
-            yarn add -D vite-plugin-singlefile
+            yarn add -D vite-plugin-singlefile tsx
             if [ ! -d node_modules/vite ]; then yarn add -D vite; fi
           else
-            npm i -D vite-plugin-singlefile
+            npm i -D vite-plugin-singlefile tsx
             if [ ! -d node_modules/vite ]; then npm i -D vite; fi
           fi
 
@@ -59,7 +61,6 @@ jobs:
           import { join } from "node:path";
 
           const SKIP = new Set(["node_modules", "dist", "dist-single", ".git", ".github"]);
-          const OUT_DIR = join(process.cwd(), "dist-single");
 
           function findRoot(cwd: string): string {
             if (existsSync(join(cwd, "index.html"))) return cwd;
@@ -86,7 +87,7 @@ jobs:
           const detectedRoot = findRoot(cwd);
           console.log("[singlefile] cwd:", cwd);
           console.log("[singlefile] detected root:", detectedRoot);
-          console.log("[singlefile] outDir:", OUT_DIR);
+          console.log("[singlefile] outDir:", join(detectedRoot, "dist-single"));
 
           export default defineConfig(async (env) => {
             let loaded = await loadConfigFromFile(
@@ -111,7 +112,7 @@ jobs:
               plugins: [...basePlugins, viteSingleFile()],
               build: {
                 ...base.build,
-                outDir: OUT_DIR,
+                outDir: "dist-single",
                 emptyOutDir: true,
                 target: "es2020",
                 sourcemap: false,
@@ -132,15 +133,19 @@ jobs:
           elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config vite.singlefile.config.ts;
           else npx vite build --config vite.singlefile.config.ts; fi
 
-      - name: Show output
+      - name: Collect single HTML
         run: |
-          echo "Output dir: $GITHUB_WORKSPACE/dist-single"
-          ls -la "$GITHUB_WORKSPACE/dist-single" || true
-          find "$GITHUB_WORKSPACE/dist-single" -name "*.html" -print
+          HTML=$(find "$GITHUB_WORKSPACE" -type d -name node_modules -prune -o \
+                 -type f -path "*/dist-single/index.html" -print | head -n1)
+          echo "Found: $HTML"
+          test -n "$HTML"
+          mkdir -p "$GITHUB_WORKSPACE/artifact"
+          cp "$HTML" "$GITHUB_WORKSPACE/artifact/index.html"
+          ls -la "$GITHUB_WORKSPACE/artifact"
 
       - name: Upload single HTML
         uses: actions/upload-artifact@v4
         with:
           name: daze-single-html
-          path: dist-single/index.html
+          path: artifact/index.html
           if-no-files-found: error
