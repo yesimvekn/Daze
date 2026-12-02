@@ -64,6 +64,9 @@ Temporary Items
 # Local History for Visual Studio Code
 .history/
 
+server/node_modules
+server/dist
+daze-server.zip
 # Built Visual Studio Code Extensions
 *.vsix
 
