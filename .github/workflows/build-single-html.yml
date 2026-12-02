@@ -11,8 +11,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      NODE_OPTIONS: "--import tsx"
     steps:
       - uses: actions/checkout@v4
 
@@ -38,15 +36,15 @@ jobs:
           elif [ -f package-lock.json ]; then npm ci;
           else npm install; fi
 
-      - name: Ensure direct deps
+      - name: Ensure direct deps (root)
         run: |
           PM="${{ steps.pm.outputs.cmd }}"
           if [ "$PM" = "pnpm" ]; then
-            pnpm add -D vite-plugin-singlefile tsx
-            if [ ! -d node_modules/vite ]; then pnpm add -D vite; fi
+            pnpm add -D -w vite-plugin-singlefile tsx
+            if [ ! -d node_modules/vite ]; then pnpm add -D -w vite; fi
           elif [ "$PM" = "yarn" ]; then
-            yarn add -D vite-plugin-singlefile tsx
-            if [ ! -d node_modules/vite ]; then yarn add -D vite; fi
+            yarn add -D -W vite-plugin-singlefile tsx
+            if [ ! -d node_modules/vite ]; then yarn add -D -W vite; fi
           else
             npm i -D vite-plugin-singlefile tsx
             if [ ! -d node_modules/vite ]; then npm i -D vite; fi
@@ -87,7 +85,6 @@ jobs:
           const detectedRoot = findRoot(cwd);
           console.log("[singlefile] cwd:", cwd);
           console.log("[singlefile] detected root:", detectedRoot);
-          console.log("[singlefile] outDir:", join(detectedRoot, "dist-single"));
 
           export default defineConfig(async (env) => {
             let loaded = await loadConfigFromFile(
@@ -128,6 +125,8 @@ jobs:
           EOF
 
       - name: Build
+        env:
+          NODE_OPTIONS: "--import tsx"
         run: |
           if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm exec vite build --config vite.singlefile.config.ts;
           elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config vite.singlefile.config.ts;
