@@ -38,12 +38,62 @@ jobs:
 
       - name: Ensure vite + singlefile plugin are direct deps
         run: |
-          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then
+          PM="${{ steps.pm.outputs.cmd }}"
+          if [ "$PM" = "pnpm" ]; then
             pnpm add -D vite-plugin-singlefile
-            [ -d node_modules/vite ] || pnpm add -D vite
-          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then
+            if [ ! -d node_modules/vite ]; then pnpm add -D vite; fi
+          elif [ "$PM" = "yarn" ]; then
             yarn add -D vite-plugin-singlefile
-            [ -d node_modules/vite ] || yarn add -D vite
+            if [ ! -d node_modules/vite ]; then yarn add -D vite; fi
           else
             npm i -D vite-plugin-singlefile
-            [ -d node_modules/vite
+            if [ ! -d node_modules/vite ]; then npm i -D vite; fi
+          fi
+
+      - name: Write singlefile config
+        run: |
+          cat > vite.singlefile.config.ts << 'EOF'
+          import { defineConfig, loadConfigFromFile } from "vite";
+          import { viteSingleFile } from "vite-plugin-singlefile";
+          import { existsSync, readdirSync } from "node:fs";
+          import { join, resolve } from "node:path";
+
+          const SKIP = new Set(["node_modules", "dist", "dist-single", ".git", ".github"]);
+
+          function findRoot(cwd: string): string {
+            if (existsSync(join(cwd, "index.html"))) return cwd;
+            const scan = (dir: string, depth: number): string | null => {
+              if (depth > 3) return null;
+              let entries;
+              try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+              for (const e of entries) {
+                if (!e.isDirectory() || SKIP.has(e.name) || e.name.startsWith(".")) continue;
+                const p = join(dir, e.name);
+                if (existsSync(join(p, "index.html"))) return p;
+              }
+              for (const e of entries) {
+                if (!e.isDirectory() || SKIP.has(e.name) || e.name.startsWith(".")) continue;
+                const found = scan(join(dir, e.name), depth + 1);
+                if (found) return found;
+              }
+              return null;
+            };
+            return scan(cwd, 0) ?? cwd;
+          }
+
+          const cwd = process.cwd();
+          const detectedRoot = findRoot(cwd);
+          console.log("[singlefile] cwd:", cwd);
+          console.log("[singlefile] detected root:", detectedRoot);
+
+          export default defineConfig(async (env) => {
+            let loaded = await loadConfigFromFile(
+              { command: "build", mode: env.mode },
+              undefined,
+              detectedRoot
+            );
+            if (!loaded && detectedRoot !== cwd) {
+              loaded = await loadConfigFromFile(
+                { command: "build", mode: env.mode },
+                undefined,
+                c
