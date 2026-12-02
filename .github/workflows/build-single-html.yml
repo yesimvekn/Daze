@@ -124,13 +124,40 @@ jobs:
           });
           EOF
 
-      - name: Build
+      - name: Build (from project root)
         env:
           NODE_OPTIONS: "--import tsx"
         run: |
-          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm exec vite build --config vite.singlefile.config.ts;
-          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config vite.singlefile.config.ts;
-          else npx vite build --config vite.singlefile.config.ts; fi
+          ROOT=$(node -e "
+            const {existsSync, readdirSync} = require('fs');
+            const {join} = require('path');
+            const SKIP = new Set(['node_modules','dist','dist-single','.git','.github']);
+            const cwd = process.cwd();
+            if (existsSync(join(cwd,'index.html'))) { console.log(cwd); process.exit(0); }
+            function scan(dir, depth) {
+              if (depth > 3) return null;
+              let entries;
+              try { entries = readdirSync(dir, {withFileTypes:true}); } catch { return null; }
+              for (const e of entries) {
+                if (!e.isDirectory() || SKIP.has(e.name) || e.name.startsWith('.')) continue;
+                const p = join(dir, e.name);
+                if (existsSync(join(p,'index.html'))) return p;
+              }
+              for (const e of entries) {
+                if (!e.isDirectory() || SKIP.has(e.name) || e.name.startsWith('.')) continue;
+                const f = scan(join(dir, e.name), depth+1);
+                if (f) return f;
+              }
+              return null;
+            }
+            console.log(scan(cwd, 0) || cwd);
+          ")
+          echo "Building in: $ROOT"
+          cd "$ROOT"
+          CFG="$GITHUB_WORKSPACE/vite.singlefile.config.ts"
+          if [ "${{ steps.pm.outputs.cmd }}" = "pnpm" ]; then pnpm exec vite build --config "$CFG";
+          elif [ "${{ steps.pm.outputs.cmd }}" = "yarn" ]; then yarn vite build --config "$CFG";
+          else npx vite build --config "$CFG"; fi
 
       - name: Collect single HTML
         run: |
