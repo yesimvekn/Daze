@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { defineConfig, loadEnv, PluginOption, type ServerOptions } from "vite";
 import { getConfig } from "../config.ts";
 import pkgJson from "../package.json" with { type: "json" };
-import { GIT_VERSION } from "../server/src/utils/gitRevision.ts";
+const GIT_VERSION = process.env.GITHUB_SHA?.slice(0, 7) ?? "dev";
 import { stripBlockPlugin } from "../shared/utils/stripBlockPlugin.ts";
 import { atlasBuilderPlugin } from "./atlas-builder/vitePlugin.ts";
 import { codefendPlugin } from "./vite-plugins/codefendPlugin.ts";
